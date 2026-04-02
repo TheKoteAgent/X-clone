@@ -10,6 +10,7 @@ export default function InitialLayout() {
 
     useEffect(() => {
         if (!isLoaded) return;
+
         const inTabsGroup = segments[0] === "(tabs)";
 
         if (isSignedIn && !inTabsGroup) {
@@ -23,6 +24,7 @@ export default function InitialLayout() {
         <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(auth)/login" />
             <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="--/oauth-native-callback" />
         </Stack>
     );
 }

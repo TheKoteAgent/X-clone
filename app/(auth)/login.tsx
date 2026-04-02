@@ -11,13 +11,12 @@ export default function LoginScreen() {
         try {
             const { createdSessionId, setActive } = await startOAuthFlow();
             if (createdSessionId && setActive) {
-                setActive({ session: createdSessionId });
+                await setActive({ session: createdSessionId });
             }
         } catch (err) {
             console.error("OAuth error", err);
         }
     };
-
     return (
         <View style={styles.container}>
             <Text style={styles.title}>See what's happening in the world right now.</Text>
