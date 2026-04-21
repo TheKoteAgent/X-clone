@@ -1,19 +1,21 @@
-import { mutation } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
 // Утиліта для отримання аутентифікованого користувача
-export const getAuthenticatedUser = async (ctx: any) => {
+export const getAuthenticatedUser = query({
+  handler: async (ctx: any) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Unauthorized");
 
     const currentUser = await ctx.db
-        .query("users")
-        .withIndex("by_clerk_id", (q: any) => q.eq("clerkId", identity.subject))
-        .first();
+      .query("users")
+      .withIndex("by_clerk_id", (q: any) => q.eq("clerkId", identity.subject))
+      .first();
     if (!currentUser) throw new Error("User not found");
 
     return currentUser;
-};
+  },
+});
 
 export const createUser = mutation({
     args: {
@@ -44,4 +46,16 @@ export const createUser = mutation({
             posts: 0,
         });
     },
+});
+
+export const getUserByClerkId = query({
+  args: {
+    clerkId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q: any) => q.eq("clerkId", args.clerkId))
+      .first();
+  },
 });

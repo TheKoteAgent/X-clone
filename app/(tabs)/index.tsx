@@ -11,7 +11,12 @@ export default function HomeScreen() {
   const { signOut } = useAuth();
   const posts = useQuery(api.posts.getPosts);
 
-  const renderPost = ({ item }: { item: any }) => <Post post={item} />;
+  // Get current user info
+  const currentUser = useQuery(api.users.getAuthenticatedUser);
+
+  const renderPost = ({ item }: { item: any }) => (
+    <Post post={item} currentUserId={currentUser?._id} />
+  );
 
   const renderHeader = () => (
     <>

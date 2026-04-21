@@ -156,3 +156,70 @@ export const toggleLike = mutation({
     }
   },
 });
+
+// Видалення посту
+export const deletePost = mutation({
+  args: {
+    postId: v.id("posts"),
+  },
+  handler: async (ctx, args) => {
+    // Отримання аутентифікованого користувача
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Unauthorized");
+
+    const currentUser = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q: any) => q.eq("clerkId", identity.subject))
+      .first();
+    if (!currentUser) throw new Error("User not found");
+
+    // Отримання посту
+    const post = await ctx.db.get(args.postId);
+    if (!post) throw new Error("Post not found");
+
+    // Перевірка чи користувач є власником посту
+    if (post.userId !== currentUser._id) {
+      throw new Error("Not authorized");
+    }
+
+    // Каскадне видалення: лайки
+    const likes = await ctx.db
+      .query("likes")
+      .withIndex("by_post", (q: any) => q.eq("postId", args.postId))
+      .collect();
+    for (const like of likes) {
+      await ctx.db.delete(like._id);
+    }
+
+    // Каскадне видалення: коментарі
+    const comments = await ctx.db
+      .query("comments")
+      .withIndex("by_post", (q: any) => q.eq("postId", args.postId))
+      .collect();
+    for (const comment of comments) {
+      await ctx.db.delete(comment._id);
+    }
+
+    // Каскадне видалення: закладки
+    const bookmarks = await ctx.db
+      .query("bookmarks")
+      .withIndex("by_post", (q: any) => q.eq("postId", args.postId))
+      .collect();
+    for (const bookmark of bookmarks) {
+      await ctx.db.delete(bookmark._id);
+    }
+
+    // Видалення файлу зі Storage
+    await ctx.storage.delete(post.storageId as any);
+
+    // Видалення посту
+    await ctx.db.delete(args.postId);
+
+    // Оновлення лічильника постів користувача
+    await ctx.db.patch(currentUser._id, {
+      posts: currentUser.posts - 1,
+    });
+
+    return true;
+  },
+});

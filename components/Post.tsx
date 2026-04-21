@@ -1,12 +1,13 @@
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, Alert } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import { COLORS } from "../constants/theme";
 import { formatDistanceToNow } from "date-fns";
 import { useState } from "react";
 import { Id } from "../convex/_generated/dataModel";
+import CommentsModal from "./CommentsModal";
 
 interface PostProps {
   post: {
@@ -17,18 +18,26 @@ interface PostProps {
     comments: number;
     _creationTime: number;
     author: {
+      _id: Id<"users">;
       username: string;
       image: string;
     };
     isLiked: boolean;
+    isBookmarked: boolean;
   };
+  currentUserId?: Id<"users">;
 }
 
-export default function Post({ post }: PostProps) {
+export default function Post({ post, currentUserId }: PostProps) {
   const [isLiked, setIsLiked] = useState(post.isLiked);
   const [likesCount, setLikesCount] = useState(post.likes);
+  const [commentsCount, setCommentsCount] = useState(post.comments);
+  const [showCommentsModal, setShowCommentsModal] = useState(false);
+  const [isBookmarked, setIsBookmarked] = useState(post.isBookmarked);
 
   const toggleLike = useMutation(api.posts.toggleLike);
+  const toggleBookmark = useMutation(api.bookmarks.toggleBookmark);
+  const deletePost = useMutation(api.posts.deletePost);
 
   const handleLike = async () => {
     // Оптимістичне оновлення
@@ -48,6 +57,48 @@ export default function Post({ post }: PostProps) {
     }
   };
 
+  const handleBookmark = async () => {
+    try {
+      const result = await toggleBookmark({ postId: post._id });
+      setIsBookmarked(result);
+    } catch (error) {
+      console.error("Error toggling bookmark:", error);
+    }
+  };
+
+  const handleDelete = () => {
+    Alert.alert(
+      "Delete Post",
+      "Are you sure you want to delete this post?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deletePost({ postId: post._id });
+              // Post will be removed from the list automatically via Convex
+            } catch (error) {
+              Alert.alert("Error", "Failed to delete post");
+              console.error("Error deleting post:", error);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleCommentsPress = () => {
+    setShowCommentsModal(true);
+  };
+
+  const handleCommentsAdd = () => {
+    setCommentsCount(commentsCount + 1);
+  };
+
+  const isOwnPost = currentUserId && post.author._id === currentUserId;
+
   return (
     <View style={styles.post}>
       {/* Post Header */}
@@ -56,8 +107,12 @@ export default function Post({ post }: PostProps) {
           <Image source={post.author.image} style={styles.authorAvatar} />
           <Text style={styles.authorUsername}>{post.author.username}</Text>
         </View>
-        <TouchableOpacity>
-          <Ionicons name="ellipsis-horizontal" size={20} color={COLORS.grey} />
+        <TouchableOpacity onPress={isOwnPost ? handleDelete : undefined}>
+          <Ionicons
+            name={isOwnPost ? "trash-outline" : "ellipsis-horizontal"}
+            size={20}
+            color={COLORS.grey}
+          />
         </TouchableOpacity>
       </View>
 
@@ -74,15 +129,22 @@ export default function Post({ post }: PostProps) {
               color={isLiked ? COLORS.primary : COLORS.white}
             />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.actionButton}>
+          <TouchableOpacity
+            onPress={handleCommentsPress}
+            style={styles.actionButton}
+          >
             <Ionicons name="chatbubble-outline" size={26} color={COLORS.white} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.actionButton}>
             <Ionicons name="paper-plane-outline" size={26} color={COLORS.white} />
           </TouchableOpacity>
         </View>
-        <TouchableOpacity style={styles.actionButton}>
-          <Ionicons name="bookmark-outline" size={26} color={COLORS.white} />
+        <TouchableOpacity onPress={handleBookmark} style={styles.actionButton}>
+          <Ionicons
+            name={isBookmarked ? "bookmark" : "bookmark-outline"}
+            size={26}
+            color={COLORS.white}
+          />
         </TouchableOpacity>
       </View>
 
@@ -99,10 +161,10 @@ export default function Post({ post }: PostProps) {
             {post.caption}
           </Text>
         )}
-        {post.comments > 0 && (
+        {commentsCount > 0 && (
           <TouchableOpacity>
             <Text style={styles.commentsText}>
-              View all {post.comments} comments
+              View all {commentsCount} comments
             </Text>
           </TouchableOpacity>
         )}
@@ -110,6 +172,27 @@ export default function Post({ post }: PostProps) {
           {formatDistanceToNow(post._creationTime, { addSuffix: true })}
         </Text>
       </View>
+
+      {/* Comments Section - Conditionally Rendered */}
+      {commentsCount > 0 && (
+        <View style={styles.commentsSection}>
+          {/* Here you would map through the comments and render them */}
+          <Text style={styles.commentsTitle}>Comments</Text>
+          {/* Example comment */}
+          <View style={styles.comment}>
+            <Text style={styles.commentAuthor}>{post.author.username}</Text>
+            <Text style={styles.commentText}>{post.caption}</Text>
+          </View>
+        </View>
+      )}
+
+      {/* Comments Modal */}
+      <CommentsModal
+        visible={showCommentsModal}
+        onClose={() => setShowCommentsModal(false)}
+        postId={post._id}
+        onCommentsAdd={handleCommentsAdd}
+      />
     </View>
   );
 }
@@ -182,5 +265,31 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.grey,
     textTransform: "lowercase",
+  },
+  commentsSection: {
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 16,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.grey,
+  },
+  commentsTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: COLORS.white,
+    marginBottom: 8,
+  },
+  comment: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  commentAuthor: {
+    fontWeight: "600",
+    color: COLORS.white,
+    marginRight: 4,
+  },
+  commentText: {
+    color: COLORS.white,
   },
 });
