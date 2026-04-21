@@ -1,6 +1,20 @@
 import { mutation } from "./_generated/server";
 import { v } from "convex/values";
 
+// Утиліта для отримання аутентифікованого користувача
+export const getAuthenticatedUser = async (ctx: any) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Unauthorized");
+
+    const currentUser = await ctx.db
+        .query("users")
+        .withIndex("by_clerk_id", (q: any) => q.eq("clerkId", identity.subject))
+        .first();
+    if (!currentUser) throw new Error("User not found");
+
+    return currentUser;
+};
+
 export const createUser = mutation({
     args: {
         username: v.string(),
@@ -13,7 +27,7 @@ export const createUser = mutation({
     handler: async (ctx, args) => {
         const existingUser = await ctx.db
             .query("users")
-            .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
+            .withIndex("by_clerk_id", (q: any) => q.eq("clerkId", args.clerkId))
             .first();
 
         if (existingUser) return;

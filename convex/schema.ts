@@ -17,7 +17,7 @@ export default defineSchema({
     posts: defineTable({
         userId: v.id("users"),
         imageUrl: v.string(),
-        storageId: v.id("_storage"),
+        storageId: v.id("storage"),
         caption: v.optional(v.string()),
         likes: v.number(),
         comments: v.number(),
@@ -28,7 +28,7 @@ export default defineSchema({
         postId: v.id("posts"),
     })
         .index("by_post", ["postId"])
-        .index("by_user_and_post", ["userId", "postId"]),
+        .index("by_both", ["userId", "postId"]),
 
     comments: defineTable({
         userId: v.id("users"),

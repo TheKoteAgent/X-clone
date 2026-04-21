@@ -10,7 +10,7 @@ export default function TabLayout() {
                 headerShown: false,
                 tabBarStyle: { backgroundColor: COLORS.background },
                 tabBarActiveTintColor: COLORS.primary,
-                tabBarInactiveTintColor: COLORS.gray,
+                tabBarInactiveTintColor: COLORS.grey,
             }}
         >
             <Tabs.Screen
