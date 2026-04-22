@@ -28,6 +28,13 @@ export default function TabLayout() {
                 }}
             />
             <Tabs.Screen
+                name="bookmarks"
+                options={{
+                    title: "Bookmarks",
+                    tabBarIcon: ({ color }) => <Text style={{ color }}>🔖</Text>,
+                }}
+            />
+            <Tabs.Screen
                 name="notifications"
                 options={{
                     title: "Notifications",

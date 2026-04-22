@@ -181,4 +181,18 @@ export const styles = StyleSheet.create({
   sendButton: {
     padding: 8,
   },
+
+  // ========== CENTERED CONTENT ==========
+  centered: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 32,
+  },
+  centeredText: {
+    fontSize: 16,
+    color: COLORS.grey,
+    textAlign: "center",
+    marginBottom: 8,
+  },
 });

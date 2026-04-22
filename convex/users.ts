@@ -59,3 +59,29 @@ export const getUserByClerkId = query({
       .first();
   },
 });
+
+export const updateProfile = mutation({
+  args: {
+    fullname: v.optional(v.string()),
+    bio: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    // Отримання аутентифікованого користувача
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Unauthorized");
+
+    const currentUser = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q: any) => q.eq("clerkId", identity.subject))
+      .first();
+    if (!currentUser) throw new Error("User not found");
+
+    // Оновлення профілю
+    await ctx.db.patch(currentUser._id, {
+      ...(args.fullname !== undefined && { fullname: args.fullname }),
+      ...(args.bio !== undefined && { bio: args.bio }),
+    });
+
+    return true;
+  },
+});

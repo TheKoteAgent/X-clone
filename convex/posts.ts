@@ -15,7 +15,7 @@ export const generateUploadUrl = mutation(async (ctx) => {
 export const createPost = mutation({
   args: {
     caption: v.optional(v.string()),    // Текст твіту (необов'язковий)
-    storageId: v.id("storage"),        // ID файлу в Storage
+    storageId: v.id("_storage"),        // ID файлу в Storage
   },
   handler: async (ctx, args) => {
     // 1. Перевірка автентифікації
@@ -30,7 +30,7 @@ export const createPost = mutation({
     if (!currentUser) throw new Error("User not found");
 
     // 3. Отримання публічного URL зображення
-    const imageUrl = await ctx.storage.getUrl(args.storageId as any);
+    const imageUrl = await ctx.storage.getUrl(args.storageId);
     if (!imageUrl) throw new Error("Image URL not found");
 
     // 4. Створення посту
@@ -209,8 +209,17 @@ export const deletePost = mutation({
       await ctx.db.delete(bookmark._id);
     }
 
+    // Каскадне видалення: notifications
+    const notifications = await ctx.db
+      .query("notifications")
+      .withIndex("by_post", (q: any) => q.eq("postId", args.postId))
+      .collect();
+    for (const notification of notifications) {
+      await ctx.db.delete(notification._id);
+    }
+
     // Видалення файлу зі Storage
-    await ctx.storage.delete(post.storageId as any);
+    await ctx.storage.delete(post.storageId);
 
     // Видалення посту
     await ctx.db.delete(args.postId);
@@ -221,5 +230,41 @@ export const deletePost = mutation({
     });
 
     return true;
+  },
+});
+
+// Отримання постів користувача (для профілю)
+export const getPostsByUser = query({
+  args: {
+    userId: v.optional(v.id("users")),
+  },
+  handler: async (ctx, args) => {
+    // Якщо userId не передано, отримуємо пости поточного користувача
+    let targetUserId;
+
+    if (args.userId) {
+      targetUserId = args.userId;
+    } else {
+      // Отримання поточного користувача
+      const identity = await ctx.auth.getUserIdentity();
+      if (!identity) throw new Error("Unauthorized");
+
+      const currentUser = await ctx.db
+        .query("users")
+        .withIndex("by_clerk_id", (q: any) => q.eq("clerkId", identity.subject))
+        .first();
+      if (!currentUser) throw new Error("User not found");
+
+      targetUserId = currentUser._id;
+    }
+
+    // Отримання постів користувача
+    const posts = await ctx.db
+      .query("posts")
+      .withIndex("by_user", (q: any) => q.eq("userId", targetUserId))
+      .order("desc")
+      .collect();
+
+    return posts;
   },
 });
